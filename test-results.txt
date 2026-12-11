@@ -1,0 +1,11 @@
+test_duplicate_write_after_commit_reuses_business_operation (test_sink_policy.SinkRecoveryPolicyTests.test_duplicate_write_after_commit_reuses_business_operation)
+A lost reply after commit must reconcile, not dispatch a second write. ... ok
+test_held_first_request_empty_lookup_is_negative_control (test_sink_policy.SinkRecoveryPolicyTests.test_held_first_request_empty_lookup_is_negative_control)
+An empty lookup cannot authorize redispatch while the first request is held. ... ok
+test_undispatched_prepared_intent_can_progress (test_sink_policy.SinkRecoveryPolicyTests.test_undispatched_prepared_intent_can_progress)
+A durable intent with no dispatch in flight is safe to advance. ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.047s
+
+OK
