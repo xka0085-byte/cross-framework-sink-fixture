@@ -45,6 +45,76 @@ class SinkRecoveryPolicyTests(unittest.TestCase):
         self.assertEqual(self.sink.recover(operation, '{"amount":1800}'), "FOUND")
         self.assertEqual(self.sink.dispatch_count, 1)
 
+    def test_duplicate_matching_rows_need_review(self) -> None:
+        operation = "order:order-1004:charge"
+        payload = '{"amount":1200,"attempt_id":"attempt-4"}'
+        self.sink.prepare(operation)
+        self.sink.mark_in_flight(operation)
+        self.assertTrue(self.sink.dispatch(operation, payload))
+        with self.sink._connect() as db:
+            db.execute(
+                "INSERT INTO sink(operation_key, amount, attempt_id, payload) "
+                "VALUES (?, ?, ?, ?)",
+                (operation, 1200, "attempt-4", payload),
+            )
+        self.assertEqual(self.sink.row_count(operation), 2)
+        self.assertEqual(self.sink.recover(operation, payload), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 1)
+        self.assertEqual(self.sink.commit_count, 1)
+        self.assertEqual(self.sink.row_count(operation), 2)
+        self.assertEqual(self.sink.state(operation), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.recover(operation, payload), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 1)
+        self.assertEqual(self.sink.commit_count, 1)
+
+    def test_amount_mismatch_needs_review(self) -> None:
+        operation = "order:order-1005:charge"
+        payload = '{"amount":1200,"attempt_id":"attempt-5"}'
+        self.sink.prepare(operation)
+        self.sink.mark_in_flight(operation)
+        self.assertTrue(self.sink.dispatch(operation, payload))
+        with self.sink._connect() as db:
+            db.execute("UPDATE sink SET amount=200 WHERE operation_key=?", (operation,))
+        self.assertEqual(self.sink.recover(operation, payload), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 1)
+        self.assertEqual(self.sink.commit_count, 1)
+        self.assertEqual(self.sink.row_count(operation), 1)
+        self.assertEqual(self.sink.state(operation), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.recover(operation, payload), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 1)
+        self.assertEqual(self.sink.commit_count, 1)
+
+        changed_operation = "order:order-1005-retry:charge"
+        self.sink.prepare(changed_operation)
+        self.sink.mark_in_flight(changed_operation)
+        self.assertTrue(self.sink.dispatch(changed_operation, payload))
+        with self.sink._connect() as db:
+            db.execute("UPDATE sink SET amount=200 WHERE operation_key=?", (changed_operation,))
+        self.assertEqual(
+            self.sink.recover(changed_operation, '{"amount":200,"attempt_id":"attempt-5"}'),
+            "NEEDS_REVIEW",
+        )
+        self.assertEqual(self.sink.state(changed_operation), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 2)
+        self.assertEqual(self.sink.commit_count, 2)
+
+    def test_attempt_id_mismatch_needs_review(self) -> None:
+        operation = "order:order-1006:charge"
+        payload = '{"amount":1200,"attempt_id":"attempt-6"}'
+        self.sink.prepare(operation)
+        self.sink.mark_in_flight(operation)
+        self.assertTrue(self.sink.dispatch(operation, payload))
+        with self.sink._connect() as db:
+            db.execute("UPDATE sink SET attempt_id='wrong' WHERE operation_key=?", (operation,))
+        self.assertEqual(self.sink.recover(operation, payload), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 1)
+        self.assertEqual(self.sink.commit_count, 1)
+        self.assertEqual(self.sink.row_count(operation), 1)
+        self.assertEqual(self.sink.state(operation), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.recover(operation, payload), "NEEDS_REVIEW")
+        self.assertEqual(self.sink.dispatch_count, 1)
+        self.assertEqual(self.sink.commit_count, 1)
+
     def test_held_first_request_empty_lookup_is_negative_control(self) -> None:
         """An empty lookup cannot authorize redispatch while the first request is held."""
         operation = "order:order-1003:charge"

@@ -1,6 +1,8 @@
 # Cross-Framework Sink Recovery Fixture
 
-A small, standalone, synthetic fixture for the external-side-effect recovery boundary discussed in [LangGraph #9749](https://github.com/langchain-ai/langgraph/issues/9749).
+[Standalone public repository](https://github.com/xka0085-byte/cross-framework-sink-fixture), current pinned version [`v0.1.1`](https://github.com/xka0085-byte/cross-framework-sink-fixture/tree/v0.1.1).
+
+A small, synthetic fixture for the external-side-effect recovery boundary discussed in [LangGraph #9749](https://github.com/langchain-ai/langgraph/issues/9749).
 
 This project uses **SQLite, Python threading, and events only**. It does **not** run LangGraph, make HTTP requests, contact Gitea, or perform real remote/business side effects. It is a deterministic policy fixture, not an end-to-end LangGraph integration test or a LangGraph fix.
 
@@ -12,15 +14,19 @@ Requires Python 3.10+ and the standard library only.
 python -B -m unittest -v test_sink_policy
 ```
 
-Expected: 3 tests pass.
+Expected: 6 tests pass.
 
-## The three cases
+## The six cases
 
 1. **Duplicate write after commit**: model a destination commit followed by a lost reply. Recovery finds the existing row and performs no additional dispatch. The durable key is derived from the business operation (`order:<id>:charge`), not from a retry attempt.
 2. **Undispatched intent**: a `PREPARED` journal entry with no request in flight may be claimed and dispatched exactly once. A later lookup finds the committed row.
 3. **Held-request negative control**: pause the first request after dispatch but before the destination commits. Recovery observes an empty sink lookup while the journal remains `IN_FLIGHT`. It returns `UNRESOLVED`, makes zero extra dispatches, and leaves the sink empty while the original request is held. Release the original request once, then assert exactly one commit and one row; a subsequent lookup returns `FOUND` without another dispatch.
 
-The sink table has a primary key on the stable operation key to model destination-enforced idempotency. `dispatch_count` counts calls into the fake sink; `commit_count` and the persisted row count represent business effects. These are deliberately separate signals.
+4. **Duplicate matching rows**: even identical rows for the same operation key are ambiguous and require `NEEDS_REVIEW`.
+5. **Amount mismatch**: corrupt the destination row's amount after dispatch; recovery with the original payload requires `NEEDS_REVIEW`. A retry payload altered to match the corrupted row also remains in review.
+6. **Attempt ID mismatch**: corrupt the destination row's attempt ID after dispatch; recovery with the original payload requires `NEEDS_REVIEW`.
+
+The sink table uses an independent row ID so duplicate operation-key rows can be tested. The fake dispatch atomically skips insertion when a row for the stable operation key already exists; this models its normal idempotent submission path without hiding malformed destination data. The first dispatch persists expected `amount` and `attempt_id` in the journal before the sink request can be held; recovery-claimed `PREPARED` intents persist those values in the claim transaction. Recovery returns `FOUND` only for exactly one destination row matching the journal's immutable expectation and the supplied payload; a changed retry payload never resets that expectation. JSON payload strings remain accepted; when absent, `attempt_id` defaults to the stable operation key for the original three cases. Any present row set that does not match persistently marks the journal `NEEDS_REVIEW`; subsequent recoveries remain in review without an extra dispatch or commit. `dispatch_count` counts calls into the fake sink; `commit_count` counts rows inserted by fake dispatch, while persisted row counts can also include deliberately injected anomalies.
 
 ## Claims and limits
 

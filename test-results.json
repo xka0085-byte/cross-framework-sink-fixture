@@ -1,9 +1,9 @@
 {
-  "run": 3,
+  "run": 6,
   "failures": 0,
   "errors": 0,
   "skipped": 0,
   "success": true,
-  "testedAt": "2026-12-11T02:13:31.402356+00:00",
+  "testedAt": "2026-12-13T11:48:10.7301024Z",
   "suite": "synthetic SQLite/event-gated sink policy; no LangGraph or remote writes"
 }
