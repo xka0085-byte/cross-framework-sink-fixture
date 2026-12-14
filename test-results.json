@@ -4,6 +4,6 @@
   "errors": 0,
   "skipped": 0,
   "success": true,
-  "testedAt": "2026-12-14T00:45:49.441791+00:00",
+  "testedAt": "2026-12-14T01:08:00.306524+00:00",
   "suite": "synthetic SQLite/event-gated sink policy; no LangGraph or remote writes"
 }
