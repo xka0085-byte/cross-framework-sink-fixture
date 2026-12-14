@@ -1,6 +1,6 @@
 # Cross-Framework Sink Recovery Fixture
 
-[Standalone public repository](https://github.com/xka0085-byte/cross-framework-sink-fixture), current pinned version [`v0.1.1`](https://github.com/xka0085-byte/cross-framework-sink-fixture/tree/v0.1.1).
+[Standalone public repository](https://github.com/xka0085-byte/cross-framework-sink-fixture), current pinned version [`v0.1.2`](https://github.com/xka0085-byte/cross-framework-sink-fixture/tree/v0.1.2).
 
 A small, synthetic fixture for the external-side-effect recovery boundary discussed in [LangGraph #9749](https://github.com/langchain-ai/langgraph/issues/9749).
 
